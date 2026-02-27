@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Git Stats — Lines Added &amp; Removed</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --text-muted: #8b949e;
+      --accent: #58a6ff;
+      --green: #3fb950;
+      --red: #f85149;
+      --orange: #d29922;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+    }
+
+    h1 {
+      font-size: 1.8rem;
+      margin-bottom: 0.25rem;
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      margin-bottom: 2rem;
+      font-size: 0.95rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      width: 100%;
+      max-width: 600px;
+      margin-bottom: 1.5rem;
+    }
+
+    .form-row {
+      display: flex;
+      gap: 0.75rem;
+      margin-bottom: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-width: 140px;
+    }
+
+    label {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 0.3rem;
+      font-weight: 600;
+    }
+
+    input {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      padding: 0.5rem 0.75rem;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input:focus {
+      border-color: var(--accent);
+    }
+
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 0.6rem 1.5rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+      width: 100%;
+      margin-top: 0.5rem;
+    }
+
+    button:hover { opacity: 0.85; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .token-toggle {
+      font-size: 0.8rem;
+      color: var(--accent);
+      cursor: pointer;
+      margin-bottom: 0.75rem;
+      display: inline-block;
+    }
+
+    .token-toggle:hover { text-decoration: underline; }
+
+    .token-group { display: none; margin-bottom: 0.75rem; }
+    .token-group.visible { display: block; }
+
+    .token-hint {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 0.25rem;
+    }
+
+    #progress {
+      display: none;
+      margin-top: 1rem;
+    }
+
+    .progress-bar-container {
+      background: var(--bg);
+      border-radius: 6px;
+      height: 8px;
+      overflow: hidden;
+      margin-top: 0.5rem;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 6px;
+      width: 0%;
+      transition: width 0.3s;
+    }
+
+    .progress-text {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 0.3rem;
+    }
+
+    #results {
+      display: none;
+      width: 100%;
+      max-width: 600px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 0.6rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+
+    th {
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    td.repo-name {
+      font-weight: 600;
+    }
+
+    td.added {
+      color: var(--green);
+      font-variant-numeric: tabular-nums;
+    }
+
+    td.removed {
+      color: var(--red);
+      font-variant-numeric: tabular-nums;
+    }
+
+    td.net {
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+
+    tr.total-row td {
+      border-top: 2px solid var(--border);
+      border-bottom: none;
+      font-weight: 700;
+      font-size: 0.95rem;
+      padding-top: 0.8rem;
+    }
+
+    .summary {
+      text-align: center;
+      margin-top: 1.25rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .summary .big-number {
+      font-size: 2rem;
+      font-weight: 700;
+    }
+
+    .summary .big-label {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .summary-row {
+      display: flex;
+      justify-content: center;
+      gap: 2.5rem;
+      margin-top: 0.75rem;
+    }
+
+    .error {
+      color: var(--red);
+      font-size: 0.85rem;
+      margin-top: 0.5rem;
+      display: none;
+    }
+
+    .rate-limit-warning {
+      color: var(--orange);
+      font-size: 0.8rem;
+      margin-top: 0.5rem;
+      display: none;
+    }
+
+    footer {
+      margin-top: auto;
+      padding-top: 2rem;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+    }
+
+    footer a { color: var(--accent); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <h1>Git Stats</h1>
+  <p class="subtitle">See how many lines of code a GitHub user has added &amp; removed.</p>
+
+  <div class="card">
+    <div class="form-row">
+      <div class="form-group">
+        <label for="username">GitHub Username</label>
+        <input type="text" id="username" placeholder="e.g. crittermike" />
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="startDate">From</label>
+        <input type="date" id="startDate" />
+      </div>
+      <div class="form-group">
+        <label for="endDate">To</label>
+        <input type="date" id="endDate" />
+      </div>
+    </div>
+
+    <span class="token-toggle" onclick="toggleToken()">&#x1f511; Add a GitHub token (recommended)</span>
+    <div class="token-group" id="tokenGroup">
+      <div class="form-group">
+        <label for="token">Personal Access Token</label>
+        <input type="password" id="token" placeholder="ghp_..." />
+        <span class="token-hint">Without a token, you're limited to 60 API requests/hour. With one, you get 5,000. A token with no scopes works for public repos; add the <strong>repo</strong> scope to include private repos.</span>
+      </div>
+    </div>
+
+    <button id="goBtn" onclick="run()">Calculate</button>
+    <div class="error" id="error"></div>
+    <div class="rate-limit-warning" id="rateLimitWarning"></div>
+
+    <div id="progress">
+      <div class="progress-text" id="progressText">Starting...</div>
+      <div class="progress-bar-container">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="results">
+    <table>
+      <thead>
+        <tr>
+          <th>Repository</th>
+          <th>Added</th>
+          <th>Removed</th>
+          <th>Net</th>
+        </tr>
+      </thead>
+      <tbody id="resultsBody"></tbody>
+    </table>
+    <div class="summary" id="summary"></div>
+  </div>
+
+  <footer>
+    Built with the <a href="https://docs.github.com/en/rest">GitHub API</a>. All processing happens in your browser.
+  </footer>
+
+  <script>
+    // Set default dates (last 7 days)
+    const today = new Date();
+    const weekAgo = new Date(today);
+    weekAgo.setDate(weekAgo.getDate() - 7);
+    document.getElementById('endDate').value = fmt(today);
+    document.getElementById('startDate').value = fmt(weekAgo);
+
+    // Restore saved token
+    const savedToken = localStorage.getItem('gh_stats_token');
+    if (savedToken) {
+      document.getElementById('token').value = savedToken;
+      document.getElementById('tokenGroup').classList.add('visible');
+    }
+
+    function fmt(d) {
+      return d.toISOString().split('T')[0];
+    }
+
+    function toggleToken() {
+      document.getElementById('tokenGroup').classList.toggle('visible');
+    }
+
+    function showError(msg) {
+      const el = document.getElementById('error');
+      el.textContent = msg;
+      el.style.display = msg ? 'block' : 'none';
+    }
+
+    function showRateLimitWarning(msg) {
+      const el = document.getElementById('rateLimitWarning');
+      el.textContent = msg;
+      el.style.display = msg ? 'block' : 'none';
+    }
+
+    function setProgress(text, pct) {
+      document.getElementById('progressText').textContent = text;
+      document.getElementById('progressBar').style.width = pct + '%';
+    }
+
+    async function ghFetch(path, token) {
+      const headers = { 'Accept': 'application/vnd.github+json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const resp = await fetch(`https://api.github.com${path}`, { headers });
+
+      // Check rate limit
+      const remaining = resp.headers.get('x-ratelimit-remaining');
+      if (remaining !== null && parseInt(remaining) < 10) {
+        const resetTime = new Date(parseInt(resp.headers.get('x-ratelimit-reset')) * 1000);
+        showRateLimitWarning(`⚠ Rate limit almost exhausted (${remaining} remaining). Resets at ${resetTime.toLocaleTimeString()}.`);
+      }
+
+      if (resp.status === 403 && remaining === '0') {
+        throw new Error('GitHub API rate limit exceeded. Add a personal access token to get 5,000 requests/hour.');
+      }
+      if (resp.status === 404) {
+        throw new Error(`Not found: ${path}`);
+      }
+      if (!resp.ok) {
+        throw new Error(`GitHub API error: ${resp.status} ${resp.statusText}`);
+      }
+      return resp.json();
+    }
+
+    async function getReposWithCommits(username, since, until, token) {
+      // Use the events API first to find recently active repos,
+      // then also check repos the user owns.
+      const repos = new Set();
+
+      // 1) Check user's own repos (public + private if token has scope)
+      let page = 1;
+      while (true) {
+        const data = await ghFetch(`/users/${username}/repos?per_page=100&sort=pushed&page=${page}`, token);
+        if (!data.length) break;
+        for (const repo of data) {
+          // Only bother checking repos that were pushed to within a relevant window
+          const pushedAt = new Date(repo.pushed_at);
+          const sinceDate = new Date(since);
+          sinceDate.setDate(sinceDate.getDate() - 7); // small buffer
+          if (pushedAt >= sinceDate) {
+            repos.add(repo.full_name);
+          }
+        }
+        if (data.length < 100) break;
+        page++;
+      }
+
+      // 2) Also check events API for repos the user pushed to but doesn't own
+      try {
+        page = 1;
+        while (page <= 3) { // Events API caps at 300 events
+          const events = await ghFetch(`/users/${username}/events?per_page=100&page=${page}`, token);
+          if (!events.length) break;
+          for (const event of events) {
+            if (event.type === 'PushEvent') {
+              repos.add(event.repo.name);
+            }
+          }
+          if (events.length < 100) break;
+          page++;
+        }
+      } catch (e) {
+        // Events may not be accessible; not critical
+      }
+
+      return [...repos];
+    }
+
+    async function getCommitsForRepo(repo, username, since, until, token) {
+      const commits = [];
+      let page = 1;
+      while (true) {
+        const data = await ghFetch(
+          `/repos/${repo}/commits?author=${username}&since=${since}&until=${until}&per_page=100&page=${page}`,
+          token
+        );
+        if (!data.length) break;
+        for (const c of data) {
+          commits.push(c.sha);
+        }
+        if (data.length < 100) break;
+        page++;
+      }
+      return commits;
+    }
+
+    async function getCommitStats(repo, sha, token) {
+      const data = await ghFetch(`/repos/${repo}/commits/${sha}`, token);
+      return {
+        additions: data.stats?.additions || 0,
+        deletions: data.stats?.deletions || 0,
+      };
+    }
+
+    async function run() {
+      const username = document.getElementById('username').value.trim();
+      const startDate = document.getElementById('startDate').value;
+      const endDate = document.getElementById('endDate').value;
+      const token = document.getElementById('token').value.trim();
+
+      if (!username || !startDate || !endDate) {
+        showError('Please fill in all fields.');
+        return;
+      }
+
+      // Save token for convenience
+      if (token) {
+        localStorage.setItem('gh_stats_token', token);
+      }
+
+      showError('');
+      showRateLimitWarning('');
+      document.getElementById('results').style.display = 'none';
+      document.getElementById('progress').style.display = 'block';
+      document.getElementById('goBtn').disabled = true;
+
+      const since = `${startDate}T00:00:00Z`;
+      // Make "until" inclusive of the end date
+      const untilDate = new Date(endDate);
+      untilDate.setDate(untilDate.getDate() + 1);
+      const until = `${fmt(untilDate)}T00:00:00Z`;
+
+      try {
+        // Step 1: Find repos
+        setProgress('Finding repositories...', 5);
+        const repos = await getReposWithCommits(username, since, until, token);
+        setProgress(`Found ${repos.length} candidate repos. Checking for commits...`, 10);
+
+        // Step 2: Get commit SHAs per repo
+        const repoCommits = [];
+        let totalCommits = 0;
+        for (let i = 0; i < repos.length; i++) {
+          setProgress(`Checking ${repos[i]}... (${i + 1}/${repos.length} repos)`, 10 + (i / repos.length) * 20);
+          try {
+            const shas = await getCommitsForRepo(repos[i], username, since, until, token);
+            if (shas.length > 0) {
+              repoCommits.push({ repo: repos[i], shas });
+              totalCommits += shas.length;
+            }
+          } catch (e) {
+            // Skip repos we can't access
+          }
+        }
+
+        if (totalCommits === 0) {
+          showError(`No commits found for "${username}" in that date range.`);
+          document.getElementById('progress').style.display = 'none';
+          document.getElementById('goBtn').disabled = false;
+          return;
+        }
+
+        setProgress(`Found ${totalCommits} commits across ${repoCommits.length} repos. Fetching stats...`, 30);
+
+        // Step 3: Fetch stats for each commit
+        const results = [];
+        let processed = 0;
+
+        for (const { repo, shas } of repoCommits) {
+          let repoAdded = 0;
+          let repoRemoved = 0;
+
+          // Process up to 5 concurrent requests for speed
+          for (let i = 0; i < shas.length; i += 5) {
+            const batch = shas.slice(i, i + 5);
+            const batchResults = await Promise.all(
+              batch.map(sha => getCommitStats(repo, sha, token))
+            );
+            for (const s of batchResults) {
+              repoAdded += s.additions;
+              repoRemoved += s.deletions;
+            }
+            processed += batch.length;
+            const pct = 30 + (processed / totalCommits) * 65;
+            setProgress(`Fetching stats... ${processed}/${totalCommits} commits`, pct);
+          }
+
+          results.push({ repo, added: repoAdded, removed: repoRemoved });
+        }
+
+        // Sort by most additions
+        results.sort((a, b) => b.added - a.added);
+
+        // Render results
+        renderResults(results);
+        setProgress('Done!', 100);
+        setTimeout(() => {
+          document.getElementById('progress').style.display = 'none';
+        }, 500);
+
+      } catch (e) {
+        showError(e.message);
+        document.getElementById('progress').style.display = 'none';
+      } finally {
+        document.getElementById('goBtn').disabled = false;
+      }
+    }
+
+    function numberWithCommas(n) {
+      return n.toLocaleString();
+    }
+
+    function renderResults(results) {
+      const tbody = document.getElementById('resultsBody');
+      tbody.innerHTML = '';
+
+      let totalAdded = 0;
+      let totalRemoved = 0;
+
+      for (const r of results) {
+        totalAdded += r.added;
+        totalRemoved += r.removed;
+        const net = r.added - r.removed;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="repo-name"><a href="https://github.com/${r.repo}" target="_blank" style="color: var(--accent); text-decoration: none;">${r.repo}</a></td>
+          <td class="added">+${numberWithCommas(r.added)}</td>
+          <td class="removed">-${numberWithCommas(r.removed)}</td>
+          <td class="net" style="color: ${net >= 0 ? 'var(--green)' : 'var(--red)'};">${net >= 0 ? '+' : ''}${numberWithCommas(net)}</td>
+        `;
+        tbody.appendChild(tr);
+      }
+
+      // Total row
+      const totalNet = totalAdded - totalRemoved;
+      const totalTr = document.createElement('tr');
+      totalTr.className = 'total-row';
+      totalTr.innerHTML = `
+        <td>Total (${results.length} repos)</td>
+        <td class="added">+${numberWithCommas(totalAdded)}</td>
+        <td class="removed">-${numberWithCommas(totalRemoved)}</td>
+        <td class="net" style="color: ${totalNet >= 0 ? 'var(--green)' : 'var(--red)'};">${totalNet >= 0 ? '+' : ''}${numberWithCommas(totalNet)}</td>
+      `;
+      tbody.appendChild(totalTr);
+
+      // Summary
+      const summary = document.getElementById('summary');
+      summary.innerHTML = `
+        <div class="summary-row">
+          <div>
+            <div class="big-number" style="color: var(--green);">+${numberWithCommas(totalAdded)}</div>
+            <div class="big-label">lines added</div>
+          </div>
+          <div>
+            <div class="big-number" style="color: var(--red);">-${numberWithCommas(totalRemoved)}</div>
+            <div class="big-label">lines removed</div>
+          </div>
+          <div>
+            <div class="big-number" style="color: ${totalNet >= 0 ? 'var(--green)' : 'var(--red)'};">${totalNet >= 0 ? '+' : ''}${numberWithCommas(totalNet)}</div>
+            <div class="big-label">net change</div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('results').style.display = 'block';
+    }
+
+    // Allow Enter key to submit
+    document.querySelectorAll('input').forEach(input => {
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') run();
+      });
+    });
+  </script>
+</body>
+</html>
